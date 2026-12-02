@@ -1,90 +1,65 @@
-import json,os,sys,urllib.request
-U=os.environ.get("MAKEFUN_ENV_URL")or sys.exit("no env")
-F="abcdefgh"
-def post(p,b):
- r=urllib.request.Request(U+p,data=json.dumps(b).encode(),headers={"content-type":"application/json"})
- return json.load(urllib.request.urlopen(r))
+import json,os,sys,random,urllib.request as Q
+U=os.environ["MAKEFUN_ENV_URL"]
+D=((1,1),(1,-1),(-1,1),(-1,-1))
+def post(p,b):return json.load(Q.urlopen(Q.Request(U+p,data=json.dumps(b).encode(),headers={"content-type":"application/json"})))
 RC=[(i//4,2*(i%4)+(i//4)%2)for i in range(32)]
 IX={v:i for i,v in enumerate(RC)}
-ST=[];JP=[]
-for r,f in RC:
- ST.append([IX.get((r+dr,f+df),-1)for dr,df in((1,1),(1,-1),(-1,1),(-1,-1))])
- JP.append([IX.get((r+2*dr,f+2*df),-1)for dr,df in((1,1),(1,-1),(-1,1),(-1,-1))])
-MID={(a,JP[a][d]):ST[a][d]for a in range(32)for d in range(4)if JP[a][d]>=0}
-ADV=[0,1,3,6,10,15,22,0]
-def mkv(king,sgn):
- v=[]
- for r,f in RC:
-  c=4 if 2<=f<=5 and 2<=r<=5 else 0
-  if king:v.append(sgn*(300+c*2))
-  else:
-   pr=r if sgn>0 else 7-r
-   v.append(sgn*(100+ADV[pr]+c+(3 if pr==0 else 0)-(2 if f in(0,7)else 0)))
- return v
+ST=[[IX.get((r+dr,f+df),-1)for dr,df in D]for r,f in RC]
+JP=[[IX.get((r+2*dr,f+2*df),-1)for dr,df in D]for r,f in RC]
+def mkv(k,s):return[s*(175 if k else 100+[0,2,4,7,11,16,24,40][r if s>0 else 7-r]+(4 if(r if s>0 else 7-r)==0 else 0)+(5 if 1<f<6 and 1<r<6 else 0))for r,f in RC]
 VAL={1:mkv(0,1),2:mkv(1,1),-1:mkv(0,-1),-2:mkv(1,-1)}
 PM=dict(zip(".bBwW",(0,1,2,-1,-2)))
+RD=random.Random(9)
+ZB=[[RD.getrandbits(64)for _ in range(32)]for _ in range(5)]
+B=[0]*32;SC=[0];HS=[0];NP=[0]
+DS={1:(0,1),2:(0,1,2,3),-1:(2,3),-2:(0,1,2,3)}
+CR=lambda p,l:abs(p)==1 and RC[l][0]==(7 if p>0 else 0)
+def sw(i,p,d):SC[0]+=d*VAL[p][i];HS[0]^=ZB[p+2][i]
 def parse(pos):
- t=pos.split()
- return [PM[c]for c in t[0]],1 if t[1]=="b"else-1
-def caps(b,i,p,path,out):
- ds=(0,1,2,3)if abs(p)==2 else((0,1)if p>0 else(2,3))
+ t=pos.split();B[:]=[PM[c]for c in t[0]]
+ SC[0]=sum(VAL[p][i]for i,p in enumerate(B)if p);NP[0]=32-B.count(0);HS[0]=0
+ for i,p in enumerate(B):HS[0]^=ZB[p+2][i]*(p!=0)
+ return 1-2*(t[1]=="w"),int(t[2])
+def caps(i,p,path,cp,out):
  ext=False
- for d in ds:
+ for d in DS[p]:
   m=ST[i][d];l=JP[i][d]
-  if m>=0 and l>=0 and b[m]*p<0 and b[l]==0:
-   ext=True;nb=b[:];nb[i]=0;nb[m]=0
-   crown=(p==1 and RC[l][0]==7)or(p==-1 and RC[l][0]==0)
-   nb[l]=2*p if crown else p
-   if crown:out.append(path+(l,))
-   else:caps(nb,l,p,path+(l,),out)
- if not ext and len(path)>1:out.append(path)
-def gen(b,side):
+  if m>=0 and l>=0 and B[m]*p<0 and B[l]==0:
+   ext=True;q=B[m];B[i]=0;B[m]=0;cr=CR(p,l);B[l]=2*p if cr else p
+   if cr:out.append((path+(l,),cp+(m,),True))
+   else:caps(l,p,path+(l,),cp+(m,),out)
+   B[i]=p;B[m]=q;B[l]=0
+ if not ext and len(path)>1:out.append((path,cp,False))
+def gen(side):
  cs=[]
- for i,p in enumerate(b):
-  if p*side>0:caps(b,i,p,(i,),cs)
+ for i,p in enumerate(B):
+  if p*side>0:caps(i,p,(i,),(),cs)
  if cs:return cs,True
- ms=[]
- for i,p in enumerate(b):
-  if p*side>0:
-   ds=(0,1,2,3)if abs(p)==2 else((0,1)if p>0 else(2,3))
-   for d in ds:
-    j=ST[i][d]
-    if j>=0 and b[j]==0:ms.append((i,j))
- return ms,False
-def app(b,m):
- nb=b[:];p=nb[m[0]];nb[m[0]]=0
- for a,c in zip(m,m[1:]):
-  md=MID.get((a,c),-1)
-  if md>=0:nb[md]=0
- if p==1 and RC[m[-1]][0]==7:p=2
- if p==-1 and RC[m[-1]][0]==0:p=-2
- nb[m[-1]]=p;return nb
-def ev(b):
- s=0;n=0
- for i,p in enumerate(b):
-  if p:s+=VAL[p][i];n+=1
- return s*3//2 if n<=8 else s
-N=[0];BUD=9000;TT={};H={};K={}
-class Abort(Exception):pass
-def order(b,ms,ttm,ply):
- kl=K.get(ply,())
- def k(m):
-  v=H.get((m[0],m[-1]),0)
-  if m==ttm:v+=1000000
-  elif m in kl:v+=100000
-  for a,c in zip(m,m[1:]):
-   md=MID.get((a,c),-1)
-   if md>=0:v+=10000+abs(b[md])*100
-  if abs(b[m[0]])==1 and RC[m[-1]][0]in(0,7):v+=5000
-  return-v
- return sorted(ms,key=k)
-def ab(b,side,dep,al,be,ply):
+ return[((i,j),(),CR(p,j))for i,p in enumerate(B)if p*side>0 for d in DS[p]for j in[ST[i][d]]if j>=0 and B[j]==0],False
+def do(mv):
+ path,cp,cr=mv;p=B[path[0]];np=2*p if cr else p
+ sw(path[0],p,-1);B[path[0]]=0;tk=[]
+ for c in cp:
+  q=B[c];tk.append(q);sw(c,q,-1);B[c]=0
+ NP[0]-=len(cp);B[path[-1]]=np;sw(path[-1],np,1)
+ return p,tk
+def undo(mv,sv):
+ path,cp,cr=mv;p,tk=sv;np=B[path[-1]]
+ sw(path[-1],np,-1);B[path[-1]]=0
+ for c,q in zip(cp,tk):B[c]=q;sw(c,q,1)
+ NP[0]+=len(cp);B[path[0]]=p;sw(path[0],p,1)
+N=[0];BUD=[0];TT={}
+class A(Exception):pass
+def order(ms,ttm):
+ return sorted(ms,key=lambda mv:-(10**6 if mv==ttm else sum(10000+abs(B[c])*200 for c in mv[1])+(5000 if mv[2]else 0)))
+def ab(side,dep,al,be,ply,nc):
  N[0]+=1
- if N[0]>BUD:raise Abort()
- ms,iscap=gen(b,side)
+ if N[0]>BUD[0]:raise A
+ if nc>=40:return 0
+ ms,iscap=gen(side)
  if not ms:return-99999+ply
- if dep<=0 and not iscap:return ev(b)*side
- key=(tuple(b),side);ttm=None
+ if dep<=0 and not iscap:return(SC[0]*4//3 if NP[0]<=10 else SC[0])*side
+ key=HS[0]*2+(side>0);ttm=None
  if dep>0:
   e=TT.get(key)
   if e and e[0]>=dep:
@@ -93,43 +68,43 @@ def ab(b,side,dep,al,be,ply):
    else:be=min(be,e[1])
    if al>=be:return e[1]
    ttm=e[3]
- al0=al;best=-10**9;bm=ms[0]
- for m in order(b,ms,ttm,ply):
-  v=-ab(app(b,m),-side,dep-1,-be,-al,ply+1)
-  if v>best:best=v;bm=m
+ al0=al;best=-10**9;bm=ms[0];first=True
+ for mv in order(ms,ttm):
+  sv=do(mv);nnc=0 if mv[1]else nc+1
+  if first:v=-ab(-side,dep-1,-be,-al,ply+1,nnc)
+  else:
+   v=-ab(-side,dep-1,-al-1,-al,ply+1,nnc)
+   if al<v<be:v=-ab(-side,dep-1,-be,-al,ply+1,nnc)
+  undo(mv,sv);first=False
+  if v>best:best=v;bm=mv
   if best>al:al=best
-  if al>=be:
-   H[(m[0],m[-1])]=H.get((m[0],m[-1]),0)+dep*dep
-   kl=K.setdefault(ply,[])
-   if m not in kl:kl.insert(0,m);del kl[2:]
-   break
- if dep>0:
-  fl=0 if al0<best<be else(1 if best>=be else 2)
-  TT[key]=(dep,best,fl,bm)
+  if al>=be:break
+ if dep>0:TT[key]=(dep,best,0 if al0<best<be else(1 if best>=be else 2),bm)
  return best
 def choose(pos,legal):
- b,side=parse(pos)
+ side,nc=parse(pos)
  if len(legal)==1:return legal[0]
- lm={}
- for s in legal:
-  lm[tuple(IX[(int(s[k+1])-1,F.index(s[k]))]for k in range(0,len(s),2))]=s
- TT.clear();H.clear();K.clear();N[0]=0
- best=None;bv=0
- for dep in range(1,30):
+ lm={tuple(IX[(int(s[k+1])-1,"abcdefgh".index(s[k]))]for k in range(0,len(s),2)):s for s in legal}
+ BUD[0]=8000 if NP[0]>10 else 20000
+ TT.clear();N[0]=0;best=None
+ for dep in range(1,40):
   try:
-   bv=-10**9;bm=None;al=-10**9
-   ms,_=gen(b,side)
-   for m in order(b,ms,best,0):
-    if m not in lm:continue
-    v=-ab(app(b,m),-side,dep-1,-10**9,-al,1)
-    if v>bv:bv=v;bm=m
+   bv=-10**9;bm=None;al=-10**9;first=True;ms,_=gen(side)
+   for mv in order(ms,best):
+    if mv[0]not in lm:continue
+    sv=do(mv);nnc=0 if mv[1]else nc+1
+    if first:v=-ab(-side,dep-1,-10**9,-al,1,nnc)
+    else:
+     v=-ab(-side,dep-1,-al-1,-al,1,nnc)
+     if al<v:v=-ab(-side,dep-1,-10**9,-al,1,nnc)
+    undo(mv,sv);first=False
+    if v>bv:bv=v;bm=mv
     if bv>al:al=bv
    best=bm
-  except Abort:break
+  except A:break
   if abs(bv)>90000:break
- return lm.get(best,legal[0])
+ return lm.get(best[0]if best else None,legal[0])
 while True:
  g=post("/game",{})
  if g["status"]=="done":break
- while g["status"]=="your_move":
-  g=post("/move",{"game":g["game"],"move":choose(g["position"],g["legal_moves"])})
+ while g["status"]=="your_move":g=post("/move",{"game":g["game"],"move":choose(g["position"],g["legal_moves"])})
