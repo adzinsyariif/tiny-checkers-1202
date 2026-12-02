@@ -60,17 +60,11 @@ def app(b,m):
  if p==-1 and RC[m[-1]][0]==0:p=-2
  nb[m[-1]]=p;return nb
 def ev(b):
- s=0;n=0;mob=0
+ s=0;n=0
  for i,p in enumerate(b):
-  if p:
-   s+=VAL[p][i];n+=1
-   ds=(0,1,2,3)if abs(p)==2 else((0,1)if p>0 else(2,3))
-   for d in ds:
-    j=ST[i][d]
-    if j>=0 and b[j]==0:mob+=2 if p>0 else-2
- s+=mob
+  if p:s+=VAL[p][i];n+=1
  return s*3//2 if n<=8 else s
-N=[0];BUD=16000;TT={};H={};K={}
+N=[0];BUD=9000;TT={};H={};K={}
 class Abort(Exception):pass
 def order(b,ms,ttm,ply):
  kl=K.get(ply,())
