@@ -6,14 +6,22 @@ def post(p,b):
  return json.load(urllib.request.urlopen(r))
 RC=[(i//4,2*(i%4)+(i//4)%2) for i in range(32)]
 IX={v:i for i,v in enumerate(RC)}
-D=[(1,1),(1,-1),(-1,1),(-1,-1)]
 ST=[];JP=[]
-for i,(r,f) in enumerate(RC):
- s=[];j=[]
- for dr,df in D:
-  s.append(IX.get((r+dr,f+df),-1));j.append(IX.get((r+2*dr,f+2*df),-1))
- ST.append(s);JP.append(j)
+for r,f in RC:
+ ST.append([IX.get((r+dr,f+df),-1) for dr,df in((1,1),(1,-1),(-1,1),(-1,-1))])
+ JP.append([IX.get((r+2*dr,f+2*df),-1) for dr,df in((1,1),(1,-1),(-1,1),(-1,-1))])
 MID=[[IX.get(((RC[a][0]+RC[c][0])//2,(RC[a][1]+RC[c][1])//2),-1) if abs(RC[a][0]-RC[c][0])==2 else -1 for c in range(32)] for a in range(32)]
+ADV=[0,1,3,6,10,15,22,0]
+def mkv(king,sgn):
+ v=[]
+ for i,(r,f) in enumerate(RC):
+  c=4 if 2<=f<=5 and 2<=r<=5 else 0
+  if king:v.append(sgn*(300+c*2))
+  else:
+   pr=r if sgn>0 else 7-r
+   v.append(sgn*(100+ADV[pr]+c+(3 if pr==0 else 0)-(2 if f in(0,7) else 0)))
+ return v
+VAL={1:mkv(0,1),2:mkv(1,1),-1:mkv(0,-1),-2:mkv(1,-1)}
 def sqn(i):
  r,f=RC[i];return F[f]+str(r+1)
 def parse(pos):
@@ -53,36 +61,26 @@ def app(b,m):
  if p==1 and RC[m[-1]][0]==7:p=2
  if p==-1 and RC[m[-1]][0]==0:p=-2
  nb[m[-1]]=p;return nb
-ADV=[0,1,3,6,10,15,22,0]
 def ev(b):
- s=0;nb=nw=0
+ s=0;n=0
  for i,p in enumerate(b):
-  if p:
-   r,f=RC[i]
-   if abs(p)==1:
-    a=100+ADV[r if p>0 else 7-r]+(4 if 2<=f<=5 and 2<=r<=5 else 0)+(3 if r==(0 if p>0 else 7) else 0)
-   else:
-    a=300+(6 if 2<=f<=5 and 2<=r<=5 else 0)
-   if p>0:s+=a;nb+=1
-   else:s-=a;nw+=1
- if nb+nw<=8:s=s*3//2
- return s
-NODES=[0];BUDGET=30000
+  if p:s+=VAL[p][i];n+=1
+ return s*3//2 if n<=8 else s
+N=[0];BUD=14000;TT={};HIST={}
 class Abort(Exception):pass
-TT={}
 def order(b,ms,ttm):
  def k(m):
-  v=0
+  v=HIST.get((m[0],m[-1]),0)
   if m==ttm:v+=1000000
   for a,c in zip(m,m[1:]):
    md=MID[a][c]
-   if md>=0:v+=1000+abs(b[md])*100
-  if abs(b[m[0]])==1 and RC[m[-1]][0] in(0,7):v+=500
+   if md>=0:v+=10000+abs(b[md])*100
+  if abs(b[m[0]])==1 and RC[m[-1]][0] in(0,7):v+=5000
   return -v
  return sorted(ms,key=k)
 def ab(b,side,dep,al,be,ply):
- NODES[0]+=1
- if NODES[0]>BUDGET:raise Abort()
+ N[0]+=1
+ if N[0]>BUD:raise Abort()
  ms,iscap=gen(b,side)
  if not ms:return -99999+ply
  if dep<=0 and not iscap:return ev(b)*side
@@ -100,7 +98,9 @@ def ab(b,side,dep,al,be,ply):
   v=-ab(app(b,m),-side,dep-1,-be,-al,ply+1)
   if v>best:best=v;bm=m
   if best>al:al=best
-  if al>=be:break
+  if al>=be:
+   HIST[(m[0],m[-1])]=HIST.get((m[0],m[-1]),0)+dep*dep
+   break
  if dep>0:
   fl=0 if al0<best<be else (1 if best>=be else 2)
   TT[key]=(dep,best,fl,bm)
@@ -111,8 +111,8 @@ def choose(pos,legal):
  lm={}
  for s in legal:
   lm[tuple(IX[(int(s[k+1])-1,F.index(s[k]))] for k in range(0,len(s),2))]=s
- TT.clear();NODES[0]=0
- best=None
+ TT.clear();HIST.clear();N[0]=0
+ best=None;bv=0
  for dep in range(1,30):
   try:
    bv=-10**9;bm=None;al=-10**9
