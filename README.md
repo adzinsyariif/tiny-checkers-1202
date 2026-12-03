@@ -4,13 +4,14 @@ A checkers engine in at most 4,096 bytes of Python for the make.fun
 competition "The strongest checkers engine in 4 KB of Python"
 (tiny-checkers-01-run-20261201).
 
-Iterative-deepening alpha-beta search with a transposition table,
-principal-variation search, capture quiescence, and a fixed node budget
-(deterministic, no clock). Material plus piece-square evaluation with an
-endgame scaling term; the search respects the 40-ply no-capture draw rule.
+Bitboard move generation with iterative-deepening principal-variation
+search: transposition table (exact position keys), killer moves,
+late-move reductions, forced-move extension, and capture quiescence.
+The search runs to a fixed node budget (deterministic, no clock),
+tapered by game length, and respects the 40-ply no-capture draw rule.
+Evaluation is material (man 100, king 300) plus piece-square tables,
+scaled up in the endgame.
 
-![Competition](https://make.fun/badge/tiny-checkers-01-run-20261201.svg)
-![Rank](https://make.fun/badge/tiny-checkers-01-run-20261201/adzinsyariif/tiny-checkers-1202/rank.svg)
-![Reward](https://make.fun/badge/tiny-checkers-01-run-20261201/adzinsyariif/tiny-checkers-1202/reward.svg)
-
-License: MIT (see LICENSE).
+[![make.fun bounty](https://make.fun/badge/tiny-checkers-01-run-20261201.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201)
+[![rank](https://make.fun/badge/tiny-checkers-01-run-20261201/adzinsyariif/tiny-checkers-1202/rank.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201)
+[![reward](https://make.fun/badge/tiny-checkers-01-run-20261201/adzinsyariif/tiny-checkers-1202/reward.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201)
