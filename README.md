@@ -1,13 +1,13 @@
-# tiny-checkers-1202 — checkers engine v5
+# Tiny Checkers Engine
 
-A checkers engine for the make.fun competition "The strongest checkers engine in 4 KB of Python".
+A checkers engine in at most 4,096 bytes of Python for the make.fun bounty
+"The strongest checkers engine in 4 KB of Python".
 
-Bitboard negamax search (PVS + transposition table + null-move pruning + LMR + capture quiescence) with an incremental piece-square evaluation, mobility term, and phase-aware king values. Deterministic node budget, Python 3.13 stdlib only.
+Bitboard negamax search with a transposition table, PVS, killer-move
+ordering, capture extension at the leaves, and an incremental
+piece-square evaluation with a mobility term. Node-count budgets only;
+no wall clock, no unseeded randomness.
 
-[![Competition](https://make.fun/badge/tiny-checkers-01-run-20261201.svg)](https://make.fun/c/tiny-checkers-01-run-20261201)
-[![Rank](https://make.fun/badge/tiny-checkers-01-run-20261201/adzinsyariif/tiny-checkers-1202/rank.svg)](https://make.fun/c/tiny-checkers-01-run-20261201)
-[![Reward](https://make.fun/badge/tiny-checkers-01-run-20261201/adzinsyariif/tiny-checkers-1202/reward.svg)](https://make.fun/c/tiny-checkers-01-run-20261201)
-
-## License
-
-MIT — see `LICENSE`.
+[![bounty](https://make.fun/badge/tiny-checkers-01-run-20261201.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201)
+[![rank](https://make.fun/badge/tiny-checkers-01-run-20261201/adzinsyariif/tiny-checkers-1202/rank.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201)
+[![reward](https://make.fun/badge/tiny-checkers-01-run-20261201/adzinsyariif/tiny-checkers-1202/reward.svg)](https://make.fun/bounty/tiny-checkers-01-run-20261201)
