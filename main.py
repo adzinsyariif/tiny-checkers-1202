@@ -1,136 +1,119 @@
-import json,os,urllib.request as Q
+import json,os,random,urllib.request as Q
 U=os.environ["MAKEFUN_ENV_URL"]
-def post(p,b):return json.load(Q.urlopen(Q.Request(U+p,data=json.dumps(b).encode())))
-RC=[(i>>2,2*(i&3)+(i>>2)%2)for i in range(32)]
+post=lambda p,b:json.load(Q.urlopen(Q.Request(U+p,data=json.dumps(b).encode())))
+RC=[(i>>2,2*(i&3)+(i>>2&1))for i in range(32)]
 IX={v:i for i,v in enumerate(RC)}
-D=((1,1),(1,-1),(-1,1),(-1,-1))
-ST=[[IX.get((r+a,f+b),-1)for a,b in D]for r,f in RC]
-PM=[98,106,103,106,103,103,103,101,104,111,111,106,110,115,115,108,113,120,120,115,122,127,127,120,130,132,132,132,100,100,100,98]
-PK=[300+(min(f,7-f)+min(r,7-r))*4 for r,f in RC]
-VAL=[[-x for x in PK[::-1]],[-x for x in PM[::-1]],0,PM,PK]
-S=[0]*5;UNDO=[]
-def ps(pos):
- bk=wh=kg=sc=0
- for i,c in enumerate(pos[:32]):
-  p=[0,1,2,-1,-2][".bBwW".index(c)]
-  if not p:continue
-  if p>0:bk|=1<<i
-  else:wh|=1<<i
-  if abs(p)==2:kg|=1<<i
-  sc+=VAL[p+2][i]
- S[:]=[bk,wh,kg,sc,(bk|wh).bit_count()]
- return 1-2*(pos[33]=="w"),int(pos[35:])
-def jp(i,dirs,k,occ,them,f,cm,out,cr):
- ext=False
- for d in dirs:
-  m=ST[i][d]
-  if m<0:continue
-  l=ST[m][d]
-  if l>=0 and them>>m&1 and not occ>>l&1:
-   ext=True
-   if not k and l>>2==cr:out.append(f+l*32+(cm|1<<m)*1024)
-   else:jp(l,dirs,k,occ&~(1<<m),them&~(1<<m),f,cm|1<<m,out,cr)
- if not ext and cm:out.append(f+i*32+cm*1024)
+ST=[[IX.get((r+a,f+b),-1)for a,b in((1,1),(1,-1),(-1,1),(-1,-1))]for r,f in RC]
 PD=[(2,3),(0,1)]
+W=":AA:0770*11*,33,.55.,33,$++$*11*#//#)55)-99-/;;//;;/-99-)55)#//#"
+PM=[ord(c)+55 for c in W[:32]];PK=[ord(c)+130 for c in W[32:]]
+VAL=[[-x for x in t[::-1]]for t in(PK,PM)]+[[0]*32,PM,PK]
+R=random.Random(20261205)
+ZB=[[R.getrandbits(64)for _ in range(32)]for _ in range(5)];ZS=ZB[2][0]
+S=[0]*6;UN=[]
+def B(x):return(x&-x).bit_length()-1
+def jp(i,ds,k,oc,th,f,cm,o,cr):
+ ex=0
+ for d in ds:
+  m=ST[i][d];l=ST[m][d]if m+1 else-1
+  if l+1 and th>>m&1 and not oc>>l&1:
+   ex=1
+   if not k and l>>2==cr:o+=f+l*32+(cm|1<<m)*1024,
+   else:jp(l,ds,k,oc^(1<<m),th^(1<<m),f,cm|1<<m,o,cr)
+ if not ex and cm:o+=f+i*32+cm*1024,
 def gen(sd):
- us,them=(S[0],S[1])if sd>0 else(S[1],S[0])
- occ=us|them;cr=7*(sd>0);out=[];m=us
+ us=S[sd<0];th=S[sd>0];oc=us|th;o=[];q=[];m=us
  while m:
-  i=(m&-m).bit_length()-1;m&=m-1
-  k=S[2]>>i&1
-  jp(i,range(4)if k else PD[sd>0],k,occ&~(1<<i),them,i,0,out,cr)
- if out:return out,True
- m=us
- while m:
-  i=(m&-m).bit_length()-1;m&=m-1
-  k=S[2]>>i&1
-  for d in(range(4)if k else PD[sd>0]):
+  i=B(m);m&=m-1;k=S[2]>>i&1;ds=range(4)if k else PD[sd>0]
+  jp(i,ds,k,oc^(1<<i),th,i,0,o,7*(sd>0))
+  for d in ds:
    j=ST[i][d]
-   if j>=0 and not occ>>j&1:out.append(i+j*32)
- return out,False
-def do(m):
- UNDO.append(S[:])
- f=m&31;t=(m>>5)&31;cp=m>>10
- bk,wh,kg,sc,nn=S
- p=(2 if kg>>f&1 else 1)*(1 if bk>>f&1 else-1)
- np=2*p if abs(p)==1 and t>>2 in(0,7)else p
- sc-=VAL[p+2][f]
- if p>0:bk&=~(1<<f)
- else:wh&=~(1<<f)
- kg&=~(1<<f)
+   if j+1 and not oc>>j&1:q+=i+j*32,
+ return o or q,o!=[]
+def do(mv):
+ UN.append(S[:]);f=mv&31;t=(mv>>5)&31;cp=mv>>10
+ bk,wh,kg,sc,nn,hs=S
+ p=(1+(kg>>f&1))*(1 if bk>>f&1 else-1)
+ np=2*p if p*p==1 and t>>2 in(0,7)else p
+ sc-=VAL[p+2][f];hs^=ZB[p+2][f]^ZB[np+2][t]^ZS
+ bk&=~(1<<f);wh&=~(1<<f);kg&=~(1<<f)
  while cp:
-  c=(cp&-cp).bit_length()-1;cp&=cp-1
-  q=(2 if kg>>c&1 else 1)*(-1 if p>0 else 1)
-  sc-=VAL[q+2][c]
-  if q>0:bk&=~(1<<c)
-  else:wh&=~(1<<c)
-  kg&=~(1<<c);nn-=1
- if np>0:bk|=1<<t
- else:wh|=1<<t
- if abs(np)==2:kg|=1<<t
- sc+=VAL[np+2][t]
- S[:]=[bk,wh,kg,sc,nn]
-def ev(sd):return(S[3]*4//3 if S[4]<=10 else S[3])*sd
-G=[0,0,0,0];TT={};KIL=[[None,None]for _ in range(128)]
-class A(Exception):pass
+  c=B(cp);cp&=cp-1;q=(1+(kg>>c&1))*(1 if p<0 else-1)
+  sc-=VAL[q+2][c];hs^=ZB[q+2][c]
+  bk&=~(1<<c);wh&=~(1<<c);kg&=~(1<<c);nn-=1
+ bk|=(np>0)<<t;wh|=(np<0)<<t;kg|=(np*np>1)<<t;sc+=VAL[np+2][t]
+ S[:]=[bk,wh,kg,sc,nn,hs]
+G=[0]*4;TT={};HIS=[0]*512;KIL=[0]*256;A=Exception
 def ab(sd,dep,al,be,ply,nc):
  G[0]+=1
  if G[0]>G[1]:raise A
  if nc>=40:return 0
- ms,iscap=gen(sd)
+ ms,isc=gen(sd)
  if not ms:return-99999+ply
- if dep<=0 and not iscap:return ev(sd)
- key=(S[0],S[1],S[2],sd);ttm=None
- if ply==0:G[2]=key
- if dep>0:
-  e=TT.get(key)
-  if e:
-   ttm=e[3]
-   if e[0]>=dep:
-    if e[2]==0:return e[1]
-    if e[2]==1:al=max(al,e[1])
-    else:be=min(be,e[1])
-    if al>=be:return e[1]
- ms.sort(key=lambda mv:(mv==ttm,(mv>>10).bit_count()*1100+((mv>>10)&S[2]).bit_count()*200+(700 if mv==KIL[ply][0]else 600 if mv==KIL[ply][1]else 0)),reverse=True)
- al0=al;best=-10**6;bm=ms[0]
- nd=dep-1
- for idx,mv in enumerate(ms):
-  do(mv);nnc=0 if mv>>10 else nc+1
-  red=1 if dep>=3 and idx>=3 and not mv>>10 else 0
-  if idx==0:v=-ab(-sd,nd-red,-be,-al,ply+1,nnc)
+ if dep<=0 and not isc:
+  bk,wh,kg,sc,nn,hs=S;oc=bk|wh;mb=0
+  for bb,sg in((bk,1),(wh,-1)):
+   m=bb
+   while m:
+    i=B(m);m&=m-1
+    for d in(range(4)if kg>>i&1 else PD[sg>0]):
+     j=ST[i][d]
+     if j+1 and not oc>>j&1:mb+=sg
+  sc+=mb*(4 if nn<=10 else 2)
+  if nn<12:sc+=((bk&kg).bit_count()-(wh&kg).bit_count())*(12-nn)*6
+  return sc*sd
+ hs=S[5];tm=0;e=TT.get(hs)if dep else 0
+ if e:
+  tm=e[3]
+  if e[0]>=dep:
+   if e[2]==0:return e[1]
+   al,be=(max(al,e[1]),be)if e[2]==1 else(al,min(be,e[1]))
+   if al>=be:return e[1]
+ if dep>2 and ply and not isc and S[4]>8:
+  S[5]^=ZS;v=-ab(-sd,dep-3,-be,-be+1,ply+1,nc+1);S[5]^=ZS
+  if v>=be:return be
+ ms.sort(key=lambda mv:-((mv>>10).bit_count()*999+(mv==tm)*10**7+(mv==KIL[ply])*850+min(HIS[mv&511]>>4,800)))
+ a0=al;bs=-10**6;bm=ms[0];nd=dep-(len(ms)>1)
+ for ix,mv in enumerate(ms):
+  do(mv);n2=0 if mv>>10 else nc+1
+  red=(1+(ix>5))if dep>2 and ix>2 and mv<1024 else 0
+  if ix==0:v=-ab(-sd,nd-red,-be,-al,ply+1,n2)
   else:
-   v=-ab(-sd,nd-red,-al-1,-al,ply+1,nnc)
-   if al<v<be:v=-ab(-sd,nd,-be,-al,ply+1,nnc)
-  S[:]=UNDO.pop()
-  if v>best:best=v;bm=mv
-  if best>al:al=best
+   v=-ab(-sd,nd-red,-al-1,-al,ply+1,n2)
+   if al<v<be:v=-ab(-sd,nd,-be,-al,ply+1,n2)
+  S[:]=UN.pop()
+  if v>bs:bs=v;bm=mv
+  if bs>al:al=bs
   if al>=be:
-   if not mv>>10:KIL[ply]=[mv,KIL[ply][0]]
+   if mv<1024:KIL[ply]=mv;HIS[mv&511]+=dep*dep
    break
- if dep>0:
-  if len(TT)>3e5:TT.clear()
-  TT[key]=(dep,best,0 if al0<best<be else(1 if best>=be else 2),bm)
- return best
+ if ply==0:G[2]=bm
+ if dep>0:TT[hs]=(dep,bs,(bs>=be)+(bs<=a0)*2,bm)
+ return bs
 def ch(pos,lg,pl):
- sd,nc=ps(pos)
+ bk=wh=kg=sc=hs=0
+ for i,c in enumerate(pos[:32]):
+  p=(0,1,2,-1,-2)[".bBwW".index(c)]
+  if p:
+   bk|=(p>0)<<i;wh|=(p<0)<<i;kg|=(p*p>1)<<i;sc+=VAL[p+2][i];hs^=ZB[p+2][i]
+ sd=1-2*(pos[33]>"v");hs^=ZS*(sd<0);S[:]=[bk,wh,kg,sc,(bk|wh).bit_count(),hs]
+ nc=int(pos[35:])
+ if len(TT)>3e5:TT.clear()
  if len(lg)==1:return lg[0]
- b=(26e3 if S[4]>10 else 52e3 if S[4]>7 else 12e4)//(2 if pl>100 else 1)//(2 if pl>220 else 1)
- if G[3]>9e6:b=b*2//3
- if G[3]>17e6:b=4000
- G[1]=b;G[0]=0;best=None
- for dep in range(1,64):
-  try:v=ab(sd,dep,-10**6,10**6,0,nc)
+ b=[12,7,5,4][(S[4]>7)+(S[4]>10)+(S[4]>14)]*9999>>((pl>99)+(pl>250))
+ b=[b,b*2//3,5500][(G[3]>10e6)+(G[3]>13e6)]
+ G[1]=b;G[0]=0
+ for dep in range(64):
+  try:ab(sd,dep,-10**6,10**6,0,nc)
   except A:break
-  e=TT.get(G[2])
-  if e:best=e[3]
- G[3]+=G[0]
- if not best:return lg[0]
- f=best&31;t=(best>>5)&31
+ bs=G[2];G[3]+=G[0];f=bs&31;t=(bs>>5)&31;cm=bs>>10
  for s in lg:
-  pa=[IX[(int(s[k+1])-1,"abcdefgh".index(s[k]))]for k in range(0,len(s),2)]
-  if pa[0]==f and pa[-1]==t:return s
+  pa=[IX[(int(s[k+1])-1,ord(s[k])-97)]for k in range(0,len(s),2)]
+  if pa[0]==f and pa[-1]==t and sum(abs(b2-a2)>5 for a2,b2 in zip(pa,pa[1:]))==cm.bit_count():return s
  return lg[0]
-while True:
+while 1:
  g=post("/game",{})
  if g["status"]=="done":break
- while g["status"]=="your_move":g=post("/move",{"game":g["game"],"move":ch(g["position"],g["legal_moves"],g["plies"])})
+ while g["status"]=="your_move":
+  mv=ch(g["position"],g["legal_moves"],g["plies"])
+  g=post("/move",{"game":g["game"],"move":mv})
